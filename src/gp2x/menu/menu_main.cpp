@@ -50,13 +50,22 @@ extern int saveAdfDir(void);
 extern void setCpuSpeed(void);
 
 extern char launchDir[300];
+extern const char *kickstarts_rom_names[];
+extern const char *extended_rom_names[];
+extern char extfile[256];
+
+#define SYSTEM_PRESET_COUNT 6
+int detectSystem();
+const char *systemPresetName(int sys);
 extern char currentDir[300];
 
 extern char filename0[256];
 extern char filename1[256];
 extern char filename2[256];
 extern char filename3[256];
-#ifdef PANDORA
+#if defined(RETROFW)
+static const char *text_str_title=    "----- UAE4All2 RetroFW -----";
+#elif defined(PANDORA)
 static const char *text_str_title=    "----- UAE4All Pandora -----";
 #else
 static const char *text_str_title=    "----- UAE4All Android -----";
@@ -284,17 +293,19 @@ static void draw_mainMenu(int c)
 	menuLine++;
 
 	// 7
-	write_text(leftMargin,menuLine,"Preset System Setup:");
-
-	if ((mainMenu_system!=1)&&((c!=6)||(bb)))
-		write_text_inv(tabstop5,menuLine,"A500");
-	else
-		write_text(tabstop5,menuLine,"A500");
-
-	if ((mainMenu_system!=0)&&((c!=6)||(bb)))
-		write_text_inv(tabstop8-1,menuLine,"A1200");
-	else
-		write_text(tabstop8-1,menuLine,"A1200");
+	write_text(leftMargin,menuLine,"Amiga model:");
+	{
+		/* Show the preset matching the current settings, or "Custom"
+		   when memory/CPU/chipset were changed by hand. */
+		int sys = detectSystem();
+		const char *name = sys >= 0 ? systemPresetName(sys) : "Custom";
+		char buf[32];
+		snprintf(buf, sizeof(buf), " %s ", name);
+		if ((c!=6)||(bb))
+			write_text_inv(tabstop1,menuLine,buf);
+		else
+			write_text(tabstop1,menuLine,buf);
+	}
 
 	// 8
 	menuLine+=2;
@@ -395,28 +406,113 @@ void showWarning(const char *msg)
 	}
 }
 
+/*
+ * Amiga model presets.
+ *
+ * Memory encodings used by the menus (see UpdateMemorySettings):
+ *   chip : 512K << n          (0=512K 1=1M 2=2M)
+ *   slow : 0=none 1=512K 2=1M 3=1.5M 4=1.8M
+ *   fast : 0=none, else 512K << n (1=1M 2=2M 3=4M 4=8M)
+ *   chipset : 0=OCS 1=ECS 2=AGA     cpu model : 0=68000 1=68020
+ *   kickstart index: 0=1.2 1=1.3 2=2.0x 3=3.1 4=AROS
+ */
+struct system_preset {
+	const char *name;
+	int kick, chip, slow, fast, cpu, chipset, cpuspeed;
+};
+
+static const struct system_preset system_presets[SYSTEM_PRESET_COUNT] = {
+	/* Classic A500: 512K chip + 512K "trapdoor" slow RAM, the setup most
+	   floppy games were written for. */
+	{ "A500",        1, 0, 1, 0, 0, 0, 0 },
+	/* A500 with 1MB chip (ECS Agnus), for games/demos that need 1MB chip */
+	{ "A500 1MB",    1, 1, 0, 0, 0, 0, 0 },
+	/* A500+ : Kickstart 2.04, ECS, 1MB chip */
+	{ "A500 Plus",   2, 1, 0, 0, 0, 1, 0 },
+	/* A600 : Kickstart 2.05, ECS, 1MB chip */
+	{ "A600",        2, 1, 0, 0, 0, 1, 0 },
+	/* A1200 : Kickstart 3.1, AGA, 68020, 2MB chip, no fast RAM (stock) */
+	{ "A1200",       3, 2, 0, 0, 1, 2, 1 },
+	/* A1200 with 4MB fast RAM: for WHDLoad and games that want fast RAM */
+	{ "A1200 4MB",   3, 2, 0, 3, 1, 2, 1 },
+};
+
+const char *systemPresetName(int sys)
+{
+	if (sys < 0 || sys >= SYSTEM_PRESET_COUNT)
+		return "Custom";
+	return system_presets[sys].name;
+}
+
+static int kickstart_available(int kick)
+{
+	char path[300];
+	snprintf(path, sizeof(path), "%s/kickstarts/%s", launchDir, kickstarts_rom_names[kick]);
+	FILE *f = fopen(path, "rb");
+	if (!f)
+		return 0;
+	fclose(f);
+	return 1;
+}
+
+/* Which Kickstart ROM files exist; refreshed when a preset is applied. */
+static int kick_avail[5] = { -1, -1, -1, -1, -1 };
+static void refresh_kick_avail(void)
+{
+	int i;
+	for (i = 0; i < 5; i++)
+		kick_avail[i] = kickstart_available(i);
+}
+
+/* A500 Plus and A600 share the same settings: report the one last chosen.
+   When a model's own Kickstart is missing, setSystem() picked a fallback
+   ROM, so the Kickstart is not compared in that case. */
+int detectSystem()
+{
+	int i, found = -1;
+	if (kick_avail[0] < 0)
+		refresh_kick_avail();
+	for (i = 0; i < SYSTEM_PRESET_COUNT; i++) {
+		const struct system_preset *p = &system_presets[i];
+		int kick_ok = kickstart == p->kick || !kick_avail[p->kick];
+		if (kick_ok && mainMenu_chipMemory == p->chip &&
+		    mainMenu_slowMemory == p->slow && mainMenu_fastMemory == p->fast &&
+		    mainMenu_CPU_model == p->cpu && (mainMenu_chipset & 0xff) == p->chipset) {
+			if (i == mainMenu_system)
+				return i;
+			if (found < 0)
+				found = i;
+		}
+	}
+	return found;
+}
+
 void setSystem()
 {
-	if(mainMenu_system > 0)
-	{
-		mainMenu_chipMemory=2;
-		mainMenu_slowMemory=0;
-		mainMenu_fastMemory=4;
-		kickstart=3;
-		mainMenu_CPU_model=1;
-		mainMenu_chipset=2;
-		mainMenu_CPU_speed=1;
+	if (mainMenu_system < 0 || mainMenu_system >= SYSTEM_PRESET_COUNT)
+		mainMenu_system = 0;
+	const struct system_preset *p = &system_presets[mainMenu_system];
+
+	mainMenu_chipMemory = p->chip;
+	mainMenu_slowMemory = p->slow;
+	mainMenu_fastMemory = p->fast;
+	mainMenu_CPU_model  = p->cpu;
+	mainMenu_chipset    = (mainMenu_chipset & ~0xff) | p->chipset;
+	mainMenu_CPU_speed  = p->cpuspeed;
+
+	/* Pick the model's Kickstart. If its ROM file is missing, fall back
+	   to one that works with this model, so the machine still boots. */
+	refresh_kick_avail();
+	kickstart = p->kick;
+	if (!kick_avail[kickstart]) {
+		static const int fallback_ecs[] = { 2, 1, 0, 3 };   /* A500/A500+/A600 */
+		static const int fallback_aga[] = { 3, 4 };         /* A1200: 3.1, AROS */
+		const int *fb = p->chipset == 2 ? fallback_aga : fallback_ecs;
+		int n = p->chipset == 2 ? 2 : 4, i;
+		for (i = 0; i < n; i++)
+			if (kick_avail[fb[i]]) { kickstart = fb[i]; break; }
 	}
-	else
-	{
-		mainMenu_chipMemory=1;
-		mainMenu_slowMemory=0;
-		mainMenu_fastMemory=0;
-		kickstart=1;
-		mainMenu_CPU_model=0;
-		mainMenu_chipset=0;
-		mainMenu_CPU_speed=0;
-	}
+
 	UpdateMemorySettings();
 	UpdateCPUModelSettings();
 	UpdateChipsetSettings();
@@ -436,6 +532,11 @@ SDL_ANDROID_SetScreenKeyboardShown(1);
 
 	while (SDL_PollEvent(&event) > 0)
 	{
+		/* Actions are handled inside this loop: clear the flags for every
+		   event, otherwise one press is repeated for each later event of the
+		   same batch (e.g. its own key-up). */
+		left=right=up=down=hit0=hit1=hit2=hit3=hit4=hit5=hit6=0;
+		hitH=hitS=hitQ=hitN1=hitN2=hitN3=hitN4=info=0;
 		if (event.type == SDL_QUIT)
 		{
 			mainMenu_case=MAIN_MENU_CASE_QUIT;
@@ -453,6 +554,10 @@ SDL_ANDROID_SetScreenKeyboardShown(1);
 				case SDLK_PAGEDOWN: hit0=1; break;
 				case SDLK_HOME: hit0=1; break;
 				case SDLK_LALT: hit1=1; break;
+#ifdef RETROFW
+				case SDLK_F11: hit1=1; break; /* START: run / resume */
+				case SDLK_F13: hit3=1; break; /* L: display and sound */
+#endif
 				case SDLK_LCTRL: hit2=1; break;
 				case SDLK_RSHIFT: hit3=1; break;
 				case SDLK_RCTRL: hit4=1; break;
@@ -569,6 +674,9 @@ SDL_ANDROID_SetScreenKeyboardShown(1);
 			else
 				c=(c+1)%16;
 		}
+#ifdef RETROFW_SELFTEST
+	if (up||down||left||right||hit0) fprintf(stderr, "[menu] c=%d u%d d%d l%d r%d h%d\n", c, up, down, left, right, hit0);
+#endif
 
 	/* New Menu
 	0 = DF0:
@@ -648,20 +756,16 @@ SDL_ANDROID_SetScreenKeyboardShown(1);
 				}	
 				break;
 			case 6:
-				if (left)
+				if (left || right)
 				{
-					if (mainMenu_system==0)
-						mainMenu_system=1;
+					int sys = detectSystem();
+					if (sys < 0)
+						sys = mainMenu_system < 0 ? 0 : mainMenu_system;
+					else if (left)
+						sys = (sys + SYSTEM_PRESET_COUNT - 1) % SYSTEM_PRESET_COUNT;
 					else
-						mainMenu_system=0;
-					setSystem();
-				}
-				else if (right)
-				{
-					if (mainMenu_system<1)
-						mainMenu_system=1;
-					else
-						mainMenu_system=0;
+						sys = (sys + 1) % SYSTEM_PRESET_COUNT;
+					mainMenu_system = sys;
 					setSystem();
 				}
 				break;
@@ -852,6 +956,11 @@ int run_mainMenu()
 			{
 				oldkickstart=kickstart;
 				snprintf(romfile, 256, "%s/kickstarts/%s",launchDir,kickstarts_rom_names[kickstart]);
+				/* AROS needs its extended ROM too (was only set at startup) */
+				if (strlen(extended_rom_names[kickstart]) == 0)
+					extfile[0] = '\0';
+				else
+					snprintf(extfile, 256, "%s/kickstarts/%s",launchDir,extended_rom_names[kickstart]);
 				bReloadKickstart=1;
 				uae4all_init_rom(romfile);
 #ifdef ANDROIDSDL

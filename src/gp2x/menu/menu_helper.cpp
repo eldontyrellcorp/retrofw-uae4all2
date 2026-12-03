@@ -135,6 +135,12 @@ void update_display()
 	update_onscreen();
 #endif
 
+#ifdef RETROFW
+	/* The RetroFW framebuffer is 320x240: no hires, no overscan lines.
+	   Wider/taller presets are cropped to what the panel can show. */
+	if (visibleAreaWidth > 320) { visibleAreaWidth = 320; mainMenu_displayHires = 0; }
+	if (mainMenu_displayedLines > 240) mainMenu_displayedLines = 240;
+#endif
 #if defined(PANDORA) && !(defined(WIN32) || defined(AROS))
 	prSDLScreen = SDL_SetVideoMode(visibleAreaWidth, mainMenu_displayedLines, 16, SDL_SWSURFACE|SDL_FULLSCREEN|SDL_DOUBLEBUF);
 #elif defined(PANDORA) && (defined(WIN32) || defined(AROS))

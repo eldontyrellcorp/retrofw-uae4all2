@@ -26,7 +26,13 @@ extern int timeslice_mode;
 extern char launchDir[300];
 extern char currentDir[300];
 extern int nr_drives;
+#ifdef USE_GUICHAN
 extern char *config_filename;
+#else
+/* text GUI: "custom" config slot, filled with launchDir by snprintf */
+static char config_filename_default[255] = "%s/conf/custom.conf";
+char *config_filename = config_filename_default;
+#endif
 
 extern void extractFileName(char * str,char *buffer);
 
@@ -1033,7 +1039,17 @@ void loadconfig(int general)
                 strcat(currentDir, "/../../com.cloanto.amigaforever.essentials/files/adf");
             else
 #endif
+#ifdef RETROFW
+            {
+                struct stat st;
+                if (stat("/home/retrofw/roms/amiga", &st) == 0 && S_ISDIR(st.st_mode))
+                    strcpy(currentDir, "/home/retrofw/roms/amiga/");
+                else
+                    strcat(currentDir, "/roms/");
+            }
+#else
                 strcat(currentDir, "/roms/");
+#endif
         } else {
             fscanf(f1,"path=%s\n",&currentDir);
             fclose(f1);

@@ -1,0 +1,10 @@
+Package: uae4all2
+Version: VERSION
+Description: UAE4ALL2 Amiga emulator (A500/A500+/A600/A1200, OCS/ECS/AGA, 68000/68020) for RetroFW
+Section: emus
+Priority: optional
+Maintainer: uae4all2-retrofw
+Architecture: mipsel
+Homepage: https://github.com/lubomyr/uae4all2
+Depends:
+Source: https://github.com/lubomyr/uae4all2

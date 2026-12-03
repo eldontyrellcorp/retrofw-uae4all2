@@ -6,3 +6,6 @@ src-x86
 src-mips
 *.o
 libapplication*.so
+build-retrofw/
+build-host/
+retrofw-deps/

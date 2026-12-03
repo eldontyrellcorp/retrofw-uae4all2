@@ -225,10 +225,18 @@ static void draw_miscMenu(int c)
 		write_text(tabstop8,menuLine,"4");
 
 	menuLine+=2;
+#ifdef RETROFW
+	/* RetroFW A/X are swapped vs. Pandora (A is the main fire button) */
+	if (mainMenu_joyConf==0) write_text(5,menuLine,"X=Autofire A=Fire Y=Space B=2nd");
+	else if (mainMenu_joyConf==1) write_text(5,menuLine,"X=Fire A=Autofire Y=Space B=2nd");
+	else if (mainMenu_joyConf==2) write_text(5,menuLine,"X=Autofire A=Jump Y=Fire B=2nd");
+	else if (mainMenu_joyConf==3) write_text(5,menuLine,"X=Fire A=Jump Y=Autofire B=2nd");
+#else
 	if (mainMenu_joyConf==0) write_text(5,menuLine,"A=Autofire X=Fire Y=Space B=2nd");
 	else if (mainMenu_joyConf==1) write_text(5,menuLine,"A=Fire X=Autofire Y=Space B=2nd");
 	else if (mainMenu_joyConf==2) write_text(5,menuLine,"A=Autofire X=Jump Y=Fire B=2nd");
 	else if (mainMenu_joyConf==3) write_text(5,menuLine,"A=Fire X=Jump Y=Autofire B=2nd");
+#endif
 
   // MENUMISC_JOYSTICK
 	menuLine+=2;

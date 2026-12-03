@@ -70,7 +70,7 @@ static int var_VISIBLE_LEFT_BORDER = 73;
 static int var_VISIBLE_RIGHT_BORDER = 393;
 static int var_LINETOSCR_X_ADJUST_BYTES = 144;
 
-#ifdef USE_GUICHAN
+#if defined(USE_GUICHAN) || defined(RETROFW)
 static char screenshot_filename_default[255]={
 	'/', 't', 'm', 'p', '/', 'n', 'u', 'l', 'l', '.', 'p', 'n', 'g', '\0'
 };

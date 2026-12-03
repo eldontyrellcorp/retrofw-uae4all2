@@ -1,0 +1,5 @@
+title=UAE4ALL2
+description=Amiga 500/600/1200 Emulator
+exec=/home/retrofw/emus/uae4all2/uae4all2.dge
+icon=/home/retrofw/emus/uae4all2/uae4all2.png
+clock=600

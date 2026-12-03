@@ -1,0 +1,86 @@
+# uae4all2 for RetroFW (RG300 / RS-97 / LDK, Ingenic JZ4760B)
+# Fully static mipsel build (musl + SDL 1.2 fbcon/OSS with RetroFW patches).
+#
+#   sh retrofw/build-deps.sh   (once: static SDL etc., see the script)
+#   make -f Makefile.retrofw TC=/path/to/tc/bin DEPS=/path/to/deps/prefix
+#   make -f Makefile.retrofw ipk
+
+TC   ?= $(CURDIR)/retrofw-deps/tc/bin
+DEPS ?= $(CURDIR)/retrofw-deps/prefix
+
+CC    = $(TC)/mipsel-cc
+CXX   = $(TC)/mipsel-c++
+
+NAME  = uae4all2
+O     = build-retrofw
+PROG  = $(O)/$(NAME).dge
+
+all: $(PROG)
+
+DEFS  = -DRETROFW -DGP2X -DANDROIDSDL -DUSE_SDL -DGCCCONSTFUNC="__attribute__((const))" -DUSE_UNDERSCORE \
+        -DUNALIGNED_PROFITABLE -DOPTIMIZED_FLAGS -DSHM_SUPPORT_LINKS=0 \
+        -DOS_WITHOUT_MEMORY_MANAGEMENT -DVKBD_ALWAYS -DUSE_UAE4ALL_VKBD \
+        -DROM_PATH_PREFIX=\"./\" -DDATA_PREFIX=\"./data/\" -DSAVE_PREFIX=\"./saves/\" \
+        -DDOUBLEBUFFER -DUSE_AUTOCONFIG -DUSE_ZFILE -DFAME_INTERRUPTS_PATCH -DSAFE_MEMORY_ACCESS \
+        -DUSE_FAME_CORE -DUSE_FAME_CORE_C -DFAME_IRQ_CLOCKING -DFAME_CHECK_BRANCHES \
+        -DFAME_EMULATE_TRACE -DFAME_DIRECT_MAPPING -DFAME_BYPASS_TAS_WRITEBACK \
+        -DFAME_ACCURATE_TIMING -DFAME_GLOBAL_CONTEXT -DFAME_FETCHBITS=8 -DFAME_DATABITS=8 \
+        -DFAME_NO_RESTORE_PC_MASKED_BITS -DWITH_TESTMODE
+
+INCS  = -Isrc/retrofw -I$(DEPS)/include -I$(DEPS)/include/SDL -Isrc -Isrc/gp2x -Isrc/vkbd -Isrc/menu \
+        -Isrc/include -Isrc/gp2x/menu -Isrc/m68k -Isrc/m68k/fame
+
+OPT   = -O2 -fomit-frame-pointer -ffast-math -fno-strict-aliasing -ffunction-sections -fdata-sections
+WARN  = -w -Wno-c++11-narrowing -Wno-register -Wno-reserved-user-defined-literal
+
+CFLAGS   = $(OPT) $(WARN) $(DEFS) $(INCS) -include src/retrofw/retrofw_compat.h
+CXXFLAGS = $(CFLAGS) -std=gnu++98 -fno-exceptions -fno-rtti
+LDFLAGS  = -static -Wl,--gc-sections -s -L$(DEPS)/lib -lSDL_image -lSDL_ttf -lSDL -lpng16 -lfreetype -lz -lpthread -lm
+
+SRCS = audio autoconf blitfunc blittable blitter cfgfile cia compiler savedisk savestate \
+       custom disk drawing ersatz expansion filesys fsdb fsdb_unix fsusage gfxutil hardfile \
+       keybuf main memory missing native2amiga gui od-joy scsi-none sdlgfx writelog zfile \
+       menu/fade vkbd/vkbd gp2x/gp2x gp2x/inputmode \
+       gp2x/menu/menu_helper gp2x/menu/menu_config gp2x/menu/menu \
+       gp2x/menu/menu_fileinfo gp2x/menu/menu_load gp2x/menu/menu_main \
+       gp2x/menu/menu_savestates gp2x/menu/menu_misc gp2x/menu/menu_controls \
+       gp2x/menu/menu_display gp2x/menu/menu_memory_disk \
+       sound_sdl_new m68k/fame/famec m68k/fame/m68k_intrf m68k/m68k_cmn_intrf retrofw/retrofw_input
+
+OBJS = $(addprefix $(O)/,$(addsuffix .o,$(SRCS)))
+
+$(O)/%.o: src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(O)/%.o: src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(PROG): $(OBJS)
+	$(CXX) -o $@ $(OBJS) $(LDFLAGS)
+
+# ---- RetroFW package (.ipk) ----
+VERSION ?= $(shell date +%Y%m%d)
+IPK  = $(O)/ipk
+EMU  = $(IPK)/root/home/retrofw/emus/uae4all2
+SECT = $(IPK)/root/home/retrofw/apps/gmenu2x/sections
+ipk: $(PROG)
+	rm -rf $(IPK) && mkdir -p $(EMU) $(SECT)/emulators $(SECT)/emulators.systems
+	cd $(EMU) && unzip -q $(CURDIR)/AndroidData/data.zip 'data/*' && rm -f "data/logo dev.xcf"
+	mkdir -p $(EMU)/kickstarts $(EMU)/saves $(EMU)/conf $(EMU)/roms
+	cp $(PROG) retrofw/uae4all2.png retrofw/README-RetroFW.txt $(EMU)/
+	cp retrofw/uae4all2.lnk $(SECT)/emulators/
+	cp retrofw/amiga.uae4all2.lnk $(SECT)/emulators.systems/
+	sed "s/^Version:.*/Version: $(VERSION)/" retrofw/control > $(IPK)/control
+	cp retrofw/conffiles $(IPK)/
+	tar --owner=0 --group=0 -czf $(IPK)/control.tar.gz -C $(IPK) control conffiles
+	tar --owner=0 --group=0 -czf $(IPK)/data.tar.gz -C $(IPK)/root .
+	echo 2.0 > $(IPK)/debian-binary
+	rm -f $(O)/$(NAME).ipk
+	cd $(IPK) && ar r ../$(NAME).ipk debian-binary control.tar.gz data.tar.gz
+
+clean:
+	rm -rf $(O)
+
+.PHONY: all ipk clean

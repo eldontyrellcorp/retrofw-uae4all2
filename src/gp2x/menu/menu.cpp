@@ -299,6 +299,10 @@ void init_kickstart()
 	{
 #ifndef USE_GUICHAN
 		SDL_Event ev;
+		/* The error box can be shown before the menu was ever opened
+		   (no Kickstart at first start): load the menu graphics first. */
+		if (!text_screen || !text_background)
+			init_text(0);
 		text_draw_background();
 		text_draw_window(2, 6, 42, 12, "--- ERROR ---");
 		write_text(6, 12, romfile);
