@@ -30,12 +30,12 @@ DEFS  = -DRETROFW -DGP2X -DANDROIDSDL -DUSE_SDL -DGCCCONSTFUNC="__attribute__((c
 INCS  = -Isrc/retrofw -I$(DEPS)/include -I$(DEPS)/include/SDL -Isrc -Isrc/gp2x -Isrc/vkbd -Isrc/menu \
         -Isrc/include -Isrc/gp2x/menu -Isrc/m68k -Isrc/m68k/fame
 
-OPT   = -O2 -fomit-frame-pointer -ffast-math -fno-strict-aliasing -ffunction-sections -fdata-sections
+OPT   = -O3 -flto -fomit-frame-pointer -ffast-math -fno-strict-aliasing -ffunction-sections -fdata-sections
 WARN  = -w -Wno-c++11-narrowing -Wno-register -Wno-reserved-user-defined-literal
 
 CFLAGS   = $(OPT) $(WARN) $(DEFS) $(INCS) -include src/retrofw/retrofw_compat.h
 CXXFLAGS = $(CFLAGS) -std=gnu++98 -fno-exceptions -fno-rtti
-LDFLAGS  = -static -Wl,--gc-sections -s -L$(DEPS)/lib -lSDL_image -lSDL_ttf -lSDL -lpng16 -lfreetype -lz -lpthread -lm
+LDFLAGS  = -O3 -flto -static -Wl,--gc-sections -s -L$(DEPS)/lib -lSDL_image -lSDL_ttf -lSDL -lpng16 -lfreetype -lz -lpthread -lm
 
 SRCS = audio autoconf blitfunc blittable blitter cfgfile cia compiler savedisk savestate \
        custom disk drawing ersatz expansion filesys fsdb fsdb_unix fsusage gfxutil hardfile \

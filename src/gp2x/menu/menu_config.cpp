@@ -89,7 +89,11 @@ int presetModeId = 2;
 int mainMenu_cutLeft = 0;
 int mainMenu_cutRight = 0;
 int mainMenu_ntsc = DEFAULT_NTSC;
+#ifdef RETROFW
+int mainMenu_frameskip = 1; /* RG300: draw every other frame by default */
+#else
 int mainMenu_frameskip = 0;
+#endif
 int visibleAreaWidth = 320;
 
 int saveMenu_n_savestate = 0;
@@ -212,7 +216,11 @@ void SetDefaultMenuSettings(int general)
     mainMenu_cutLeft = 0;
     mainMenu_cutRight = 0;
     mainMenu_ntsc = DEFAULT_NTSC;
+#ifdef RETROFW
+    mainMenu_frameskip = 1; /* RG300: draw every other frame by default */
+#else
     mainMenu_frameskip = 0;
+#endif
     mainMenu_autofire = DEFAULT_AUTOFIRE;
 
     // The following params can't be changed in gui

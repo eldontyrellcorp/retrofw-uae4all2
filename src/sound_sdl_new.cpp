@@ -133,7 +133,13 @@ static int gp2x_start_sound(int rate, int bits, int stereo)
 		// init sem, start sound thread
 		printf("starting sound thread..\n");
 		uae_sem_init(&sound_sem, 0, 0);
+		#ifdef RETROFW
+		/* Let the emulator run one buffer ahead of the audio callback, so a
+		   slow frame doesn't immediately starve the sound device. */
+		uae_sem_init(&callback_sem, 0, 1);
+#else
 		uae_sem_init(&callback_sem, 0, 0);
+#endif
 //		if (ret != 0) printf("uae_sem_init() failed: %i, errno=%i\n", ret, errno);
 	}
 

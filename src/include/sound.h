@@ -21,7 +21,12 @@ extern void finish_sound_buffer (void);
 #define DEFAULT_SOUND_CHANNELS 1
 #endif
 
+#ifdef RETROFW
+/* 44.1 kHz mixing is too heavy for the 528 MHz JZ4760B */
+#define DEFAULT_SOUND_FREQ 22050
+#else
 #define DEFAULT_SOUND_FREQ 44100
+#endif
 
 extern void sound_default_evtime(void);
 extern void uae4all_pause_music(void);
